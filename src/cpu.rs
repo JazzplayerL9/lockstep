@@ -734,8 +734,7 @@ impl System {
         };
         let v = if self.cheat_count > 0 {
             let mut patched = v;
-            for i in 0..(self.cheat_count as usize) {
-                let c = self.cheats[i];
+            for c in self.cheats.iter().take(self.cheat_count as usize) {
                 if c.addr == addr && (c.compare < 0 || c.compare as u8 == v) {
                     patched = c.value;
                 }

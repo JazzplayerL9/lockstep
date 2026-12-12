@@ -11,7 +11,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use macroquad::prelude::*;
 use lockstep_core::cartridge::Cartridge;
 use lockstep_core::input::{
     BTN_A, BTN_B, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_SELECT, BTN_START, BTN_UP,
@@ -21,6 +20,7 @@ use lockstep_core::ppu::{SCREEN_HEIGHT, SCREEN_WIDTH};
 use lockstep_core::rt::{
     DisplayClock, EmulatorCommand, RtSharedState, spawn_emulator_worker, spawn_gamepad_poller,
 };
+use macroquad::prelude::*;
 
 /// Picks the directory the ROM browser opens in, in order of preference:
 /// 1. the command-line argument (a directory, or the directory of a ROM file),
@@ -36,7 +36,10 @@ fn initial_rom_dir(arg: Option<&Path>) -> PathBuf {
             return parent.to_path_buf();
         }
     }
-    if let Some(dir) = env::var_os("LOCKSTEP_ROM_DIR").map(PathBuf::from).filter(|d| d.is_dir()) {
+    if let Some(dir) = env::var_os("LOCKSTEP_ROM_DIR")
+        .map(PathBuf::from)
+        .filter(|d| d.is_dir())
+    {
         return dir;
     }
     let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -200,7 +203,11 @@ fn rt_status_lines(shared: &RtSharedState) -> (String, String) {
             a.buffered_us.load(Ordering::Relaxed) as f64 / 1000.0,
             a.drc_ppm.load(Ordering::Relaxed) as i64,
             a.underruns.load(Ordering::Relaxed),
-            if a.rt_promoted.load(Ordering::Relaxed) { " (RT)" } else { "" }
+            if a.rt_promoted.load(Ordering::Relaxed) {
+                " (RT)"
+            } else {
+                ""
+            }
         ),
         None => "audio off".to_string(),
     };
@@ -379,9 +386,10 @@ fn main() {
 async fn run() {
     let shared = Arc::new(RtSharedState::new());
     shared.register_ui_thread();
-    shared
-        .pad_swap_ab
-        .store(env::var_os("LOCKSTEP_PAD_SWAP").is_some(), Ordering::Relaxed);
+    shared.pad_swap_ab.store(
+        env::var_os("LOCKSTEP_PAD_SWAP").is_some(),
+        Ordering::Relaxed,
+    );
     let (cmd_tx, _worker_handle) = spawn_emulator_worker(Arc::clone(&shared));
     let _pad_handle = spawn_gamepad_poller(Arc::clone(&shared));
 
@@ -435,7 +443,11 @@ async fn run() {
     let mut state_slot: u8 = 1;
     let mut zapper_reticle_timer = 0.0f64;
     // Display filter mode (0 = Sharp 8:7 pixel-exact, 1 = NTSC 4:3, 2 = CRT Scanlines 4:3).
-    let mut display_filter: u8 = if env::var_os("LOCKSTEP_CRT").is_some() { 2 } else { 0 };
+    let mut display_filter: u8 = if env::var_os("LOCKSTEP_CRT").is_some() {
+        2
+    } else {
+        0
+    };
 
     loop {
         let now = get_time();
@@ -557,7 +569,10 @@ async fn run() {
             let _ = cmd_tx.send(EmulatorCommand::SetRunAhead(next));
             toast_text = match next {
                 0 => "Run-ahead: OFF".to_string(),
-                n => format!("Run-ahead: {n} frame{} (lower input lag)", if n > 1 { "s" } else { "" }),
+                n => format!(
+                    "Run-ahead: {n} frame{} (lower input lag)",
+                    if n > 1 { "s" } else { "" }
+                ),
             };
             toast_timer = 2.0;
         }
@@ -575,7 +590,13 @@ async fn run() {
                 .unwrap_or("lockstep")
                 .trim()
                 .chars()
-                .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
                 .collect();
             let shot_name = format!("{}_{:06}.png", stem.trim_matches('_'), seq);
             let png_bytes = lockstep_core::png::encode_rgba(
@@ -597,7 +618,10 @@ async fn run() {
 
         if is_key_pressed(KeyCode::F6) {
             crop_overscan = !crop_overscan;
-            toast_text = format!("Overscan crop: {}", if crop_overscan { "ON" } else { "OFF" });
+            toast_text = format!(
+                "Overscan crop: {}",
+                if crop_overscan { "ON" } else { "OFF" }
+            );
             toast_timer = 1.5;
         }
 
@@ -679,15 +703,19 @@ async fn run() {
             if is_key_pressed(KeyCode::P) && shared.rom_loaded.load(Ordering::Acquire) {
                 let next_p = !shared.paused.load(Ordering::Acquire);
                 shared.paused.store(next_p, Ordering::Release);
-                toast_text = if next_p { "Emulation Paused (press . to step frame)".to_string() } else { "Emulation Resumed".to_string() };
+                toast_text = if next_p {
+                    "Emulation Paused (press . to step frame)".to_string()
+                } else {
+                    "Emulation Resumed".to_string()
+                };
                 toast_timer = 2.0;
             }
             if is_key_pressed(KeyCode::Period) && shared.rom_loaded.load(Ordering::Acquire) {
                 shared.paused.store(true, Ordering::Release);
                 shared.step_frames.store(1, Ordering::Release);
             }
-            let rew = is_key_down(KeyCode::Backspace)
-                || ((pad_held & BTN_SELECT != 0) && pad_page_up);
+            let rew =
+                is_key_down(KeyCode::Backspace) || ((pad_held & BTN_SELECT != 0) && pad_page_up);
             let ff = is_key_down(KeyCode::GraveAccent)
                 || ((pad_held & BTN_SELECT != 0) && pad_page_down);
             shared.rewind_active.store(rew, Ordering::Release);
@@ -782,7 +810,13 @@ async fn run() {
                     let tw = measure_text(label, None, 18, 1.0).width;
                     let bx = draw_x + draw_w - tw - 24.0;
                     let by = draw_y + 14.0;
-                    draw_rectangle(bx - 8.0, by, tw + 16.0, 26.0, Color::new(0.05, 0.07, 0.12, 0.80));
+                    draw_rectangle(
+                        bx - 8.0,
+                        by,
+                        tw + 16.0,
+                        26.0,
+                        Color::new(0.05, 0.07, 0.12, 0.80),
+                    );
                     draw_text(label, bx, by + 19.0, 18.0, col);
                 }
             }
@@ -827,7 +861,13 @@ async fn run() {
             let w = measure_text(&text, None, size, 1.0).width;
             let alpha = toast_timer.min(0.5) as f32 * 2.0;
             let (x, y) = (((sw - w) * 0.5).floor(), sh - 40.0);
-            draw_rectangle(x - 10.0, y - 20.0, w + 20.0, 30.0, Color::new(0.05, 0.07, 0.12, 0.80 * alpha));
+            draw_rectangle(
+                x - 10.0,
+                y - 20.0,
+                w + 20.0,
+                30.0,
+                Color::new(0.05, 0.07, 0.12, 0.80 * alpha),
+            );
             draw_text(&text, x, y, size as f32, Color::new(1.0, 1.0, 1.0, alpha));
         }
 
@@ -865,7 +905,9 @@ async fn run() {
             let host_info = if cfg!(target_os = "linux") {
                 format!(
                     "Kernel {} (PREEMPT_RT={}, RTPRIO={})",
-                    shared.caps.kernel_release, shared.caps.preempt_rt_kernel, shared.caps.max_rtprio
+                    shared.caps.kernel_release,
+                    shared.caps.preempt_rt_kernel,
+                    shared.caps.max_rtprio
                 )
             } else {
                 shared.caps.kernel_release.clone()
@@ -876,13 +918,10 @@ async fn run() {
                 .map(|s| s.clone())
                 .unwrap_or_default();
             draw_text(
-                &fit_text(
+                fit_text(
                     &format!(
                         "{}  |  Slot {}  |  {}  |  {}",
-                        current_rom_info,
-                        state_slot,
-                        host_info,
-                        pad_summary
+                        current_rom_info, state_slot, host_info, pad_summary
                     ),
                     text_w,
                     16,
@@ -895,7 +934,7 @@ async fn run() {
             let (rt1, rt2) = rt_status_lines(&shared);
             for (i, line) in [rt1, rt2].iter().enumerate() {
                 draw_text(
-                    &fit_text(line, text_w, 16),
+                    fit_text(line, text_w, 16),
                     panel_x + 18.0,
                     panel_y + 94.0 + i as f32 * 20.0,
                     16.0,
@@ -903,7 +942,11 @@ async fn run() {
                 );
             }
             draw_text(
-                &fit_text(&format!("Directory: {}", browser.current_dir.display()), text_w, 16),
+                fit_text(
+                    &format!("Directory: {}", browser.current_dir.display()),
+                    text_w,
+                    16,
+                ),
                 panel_x + 18.0,
                 panel_y + 72.0,
                 16.0,
@@ -936,12 +979,18 @@ async fn run() {
                 } else {
                     WHITE
                 };
-                draw_text(&fit_text(&entry.name, text_w - 8.0, 18), panel_x + 22.0, y, 18.0, color);
+                draw_text(
+                    fit_text(&entry.name, text_w - 8.0, 18),
+                    panel_x + 22.0,
+                    y,
+                    18.0,
+                    color,
+                );
             }
 
             let footer_y = panel_y + panel_h - 12.0;
             draw_text(
-                &fit_text(&browser.status_msg, text_w, 16),
+                fit_text(&browser.status_msg, text_w, 16),
                 panel_x + 18.0,
                 footer_y - 38.0,
                 16.0,
@@ -949,8 +998,12 @@ async fn run() {
             );
             let help = Color::new(0.70, 0.85, 0.95, 1.0);
             draw_text(
-                &fit_text(
-                    concat!("Lockstep ", env!("CARGO_PKG_VERSION"), " - free software under GPL-3.0-or-later, ABSOLUTELY NO WARRANTY (see LICENSE)"),
+                fit_text(
+                    concat!(
+                        "Lockstep ",
+                        env!("CARGO_PKG_VERSION"),
+                        " - free software under GPL-3.0-or-later, ABSOLUTELY NO WARRANTY (see LICENSE)"
+                    ),
                     text_w,
                     14,
                 ),
@@ -960,14 +1013,22 @@ async fn run() {
                 GRAY,
             );
             draw_text(
-                &fit_text("Up/Down (hold to scroll)  Left/Right/PgUp/PgDn: Page  Home/End  Enter: Load  Backspace: Up Dir", text_w, 15),
+                fit_text(
+                    "Up/Down (hold to scroll)  Left/Right/PgUp/PgDn: Page  Home/End  Enter: Load  Backspace: Up Dir",
+                    text_w,
+                    15,
+                ),
                 panel_x + 18.0,
                 footer_y - 18.0,
                 15.0,
                 help,
             );
             draw_text(
-                &fit_text("Esc/F1: Game  F2: Unload  F3: RT  F4: OC  1-9: Slot  F5/F8: State  F6: Crop  F7: Run-ahead  F9: A/B  F10: CRT  Bksp: Rewind  P/.: Pause", text_w, 15),
+                fit_text(
+                    "Esc/F1: Game  F2: Unload  F3: RT  F4: OC  1-9: Slot  F5/F8: State  F6: Crop  F7: Run-ahead  F9: A/B  F10: CRT  Bksp: Rewind  P/.: Pause",
+                    text_w,
+                    15,
+                ),
                 panel_x + 18.0,
                 footer_y,
                 15.0,
@@ -979,4 +1040,3 @@ async fn run() {
         display_clock.tick(&shared, shared.display_sync_active.load(Ordering::Acquire));
     }
 }
-

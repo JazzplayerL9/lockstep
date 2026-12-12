@@ -1020,7 +1020,7 @@ fn worker_main(shared: Arc<RtSharedState>, cmd_rx: Receiver<EmulatorCommand>) {
             shared.notify_frame();
 
             let n = shared.frames_executed.fetch_add(1, Ordering::Relaxed);
-            if n % 2 == 0 {
+            if n.is_multiple_of(2) {
                 if rewind_ring.len() >= 300 {
                     rewind_ring.pop_front();
                 }

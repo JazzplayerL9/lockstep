@@ -2,6 +2,14 @@
 
 All notable changes to Lockstep. Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.1 — Maintenance & Clippy Cleanliness
+
+### Code Quality & Maintenance
+- Fixed all Clippy warnings across `lockstep_core`, `lockstep`, and `lockstep-headless`
+  (idiomatic `as_chunks` / `as_chunks_mut`, `is_multiple_of`, `sort_by_key`, iterator loops,
+  collapsed `if`/`match` guards, and unnecessary borrows/clones/casts).
+- Formatted `src/main.rs` and updated patch versions in `Cargo.lock`.
+
 ## 0.4.0 — Cross-Platform, Gamepads, Zapper, Save States, Rewind & Expansion Audio
 
 ### Input & Peripherals

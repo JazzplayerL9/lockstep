@@ -255,7 +255,7 @@ impl Ppu {
     /// Power-on state (begins at the end of the pre-render line).
     pub fn new() -> Self {
         let mut fb = vec![0u8; SCREEN_WIDTH * SCREEN_HEIGHT * 4].into_boxed_slice();
-        for px in fb.chunks_exact_mut(4) {
+        for px in fb.as_chunks_mut::<4>().0 {
             px[3] = 255;
         }
         let mut p = Self {
@@ -444,19 +444,17 @@ impl Ppu {
                 }
                 ob_mask = 0;
             }
-            7 => {
-                if self.ignore_vram_read == 0 {
-                    ret = self.read_buffer;
-                    self.read_sm = 5;
-                    if (self.bus_address & 0x3FFF) >= 0x3F00 {
-                        ret = (self.read_palette(self.bus_address) & self.palette_mask) | (self.open_bus & 0xC0);
-                        ob_mask = 0xC0;
-                    } else {
-                        ob_mask = 0;
-                    }
-                    self.ignore_vram_read = 6;
-                    self.need_state_update = true;
+            7 if self.ignore_vram_read == 0 => {
+                ret = self.read_buffer;
+                self.read_sm = 5;
+                if (self.bus_address & 0x3FFF) >= 0x3F00 {
+                    ret = (self.read_palette(self.bus_address) & self.palette_mask) | (self.open_bus & 0xC0);
+                    ob_mask = 0xC0;
+                } else {
+                    ob_mask = 0;
                 }
+                self.ignore_vram_read = 6;
+                self.need_state_update = true;
             }
             _ => {}
         }
@@ -708,8 +706,8 @@ impl Ppu {
     /// Converts `pixels` to RGBA in `framebuffer` and sets `frame_complete`.
     fn send_frame(&mut self) {
         let lut = crate::palette::rgba_table();
-        for (px, &p) in self.framebuffer.chunks_exact_mut(4).zip(self.pixels.iter()) {
-            px.copy_from_slice(&lut[(p & 0x1FF) as usize].to_le_bytes());
+        for (px, &p) in self.framebuffer.as_chunks_mut::<4>().0.iter_mut().zip(self.pixels.iter()) {
+            *px = lut[(p & 0x1FF) as usize].to_le_bytes();
         }
         self.frame_complete = true;
     }
@@ -774,14 +772,12 @@ impl Ppu {
                 self.shift_tile_registers();
                 self.load_tile_info(m);
             }
-        } else if cycle == 337 || cycle == 339 {
-            if self.rendering_enabled {
-                let a = self.nt_addr();
-                self.tile.tile_addr = self.read_vram(a, m) as u16;
-                if cycle == 339 && self.scanline == -1 && self.frame_count & 1 == 1 {
-                    // Odd frames skip the last dot of the pre-render line.
-                    self.cycle = 340;
-                }
+        } else if (cycle == 337 || cycle == 339) && self.rendering_enabled {
+            let a = self.nt_addr();
+            self.tile.tile_addr = self.read_vram(a, m) as u16;
+            if cycle == 339 && self.scanline == -1 && self.frame_count & 1 == 1 {
+                // Odd frames skip the last dot of the pre-render line.
+                self.cycle = 340;
             }
         }
     }
@@ -1202,8 +1198,8 @@ impl Ppu {
             );
         }
         let lut = crate::palette::rgba_table();
-        for (px, &p) in self.framebuffer.chunks_exact_mut(4).zip(self.pixels.iter()) {
-            px.copy_from_slice(&lut[(p & 0x1FF) as usize].to_le_bytes());
+        for (px, &p) in self.framebuffer.as_chunks_mut::<4>().0.iter_mut().zip(self.pixels.iter()) {
+            *px = lut[(p & 0x1FF) as usize].to_le_bytes();
         }
         Ok(())
     }

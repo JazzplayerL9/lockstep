@@ -248,10 +248,7 @@ impl Mapper for Namco163 {
             return 0.0;
         }
         let num_ch = (((self.internal_ram[0x7F] >> 4) & 7) + 1) as usize;
-        let mut sum = 0.0f32;
-        for ch in (8 - num_ch)..8 {
-            sum += self.ch_out[ch];
-        }
+        let sum: f32 = self.ch_out[(8 - num_ch)..].iter().sum();
         sum / (num_ch as f32)
     }
 

@@ -314,7 +314,7 @@ impl AudioOut {
             let err = |e: cpal::Error| eprintln!("[lockstep] audio: {e}");
             match fmt {
                 cpal::SampleFormat::F32 => device.build_output_stream(
-                    cfg.clone(),
+                    *cfg,
                     move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
                         let src = feeder.fill(data.len() / channels);
                         for (frame, &s) in data.chunks_mut(channels).zip(src) {
@@ -325,7 +325,7 @@ impl AudioOut {
                     None,
                 ),
                 cpal::SampleFormat::I16 => device.build_output_stream(
-                    cfg.clone(),
+                    *cfg,
                     move |data: &mut [i16], _: &cpal::OutputCallbackInfo| {
                         let src = feeder.fill(data.len() / channels);
                         for (frame, &s) in data.chunks_mut(channels).zip(src) {
@@ -336,7 +336,7 @@ impl AudioOut {
                     None,
                 ),
                 cpal::SampleFormat::I32 => device.build_output_stream(
-                    cfg.clone(),
+                    *cfg,
                     move |data: &mut [i32], _: &cpal::OutputCallbackInfo| {
                         let src = feeder.fill(data.len() / channels);
                         for (frame, &s) in data.chunks_mut(channels).zip(src) {

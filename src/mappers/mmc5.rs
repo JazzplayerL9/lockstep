@@ -702,7 +702,7 @@ impl Mapper for Mmc5 {
         if self.exram_mode <= 1 && self.in_frame {
             if self.split_enabled {
                 let scanline = if self.split_tile_number >= 49 { self.scanline_counter.wrapping_add(1) } else { self.scanline_counter };
-                let vscroll = ((scanline as u32 + self.split_scroll as u32) % 240) as u32;
+                let vscroll = (scanline as u32 + self.split_scroll as u32) % 240;
                 let column = ((self.split_tile_number + 2) % 50) as u8;
                 if addr >= 0x2000 {
                     if is_nt_fetch {
@@ -764,11 +764,7 @@ impl Mapper for Mmc5 {
         match (self.nt_mapping >> (quadrant * 2)) & 3 {
             0 => self.base.ciram[off] = val,
             1 => self.base.ciram[0x400 + off] = val,
-            2 => {
-                if self.exram_mode <= 1 {
-                    self.exram[off] = val;
-                }
-            }
+            2 if self.exram_mode <= 1 => self.exram[off] = val,
             _ => {}
         }
     }

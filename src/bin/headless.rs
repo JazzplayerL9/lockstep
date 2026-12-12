@@ -133,7 +133,7 @@ mod prof {
             *counts.entry(format!("{func}  [{line}]")).or_default() += 1;
         }
         let mut v: Vec<_> = counts.into_iter().collect();
-        v.sort_by(|a, b| b.1.cmp(&a.1));
+        v.sort_by_key(|a| std::cmp::Reverse(a.1));
         eprintln!("--- profile: {n} samples ---");
         for (k, c) in v.iter().take(40) {
             eprintln!("{:5.1}%  {}", *c as f64 * 100.0 / n as f64, k);
@@ -253,7 +253,7 @@ fn batch_one(path: &Path, frames: u32, outdir: &Path) -> BatchResult {
             }
         }
         save_png(&sys, &outdir.join(format!("{name}.png")));
-        let mut colors: Vec<[u8; 3]> = sys.ppu.framebuffer.chunks_exact(4).map(|p| [p[0], p[1], p[2]]).collect();
+        let mut colors: Vec<[u8; 3]> = sys.ppu.framebuffer.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]]).collect();
         colors.sort();
         colors.dedup();
         let status = match jammed_at {
